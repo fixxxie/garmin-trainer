@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pkill -f \"uvicorn main:app\")",
+      "Bash(ollama --version)",
+      "Bash(brew --version)",
+      "Bash(brew install *)",
+      "Bash(brew services *)",
+      "Bash(ollama pull *)",
+      "Bash(ollama list *)"
+    ]
+  }
+}

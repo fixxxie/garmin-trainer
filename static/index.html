@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trainer — AI Endurance Coach</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --text: #e2e8f0;
+      --text-muted: #64748b;
+      --user-bubble: #1e3a5f;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
+
+    .status { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot.error { background: var(--red); }
+    .dot.loading { background: var(--accent); animation: pulse 1s infinite; }
+    .dot.warning { background: var(--yellow); }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    .header-actions { display: flex; gap: 8px; }
+
+    button {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.15s;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ---- Login panel ---- */
+    #login-panel {
+      max-width: 420px;
+      margin: 60px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      text-align: center;
+    }
+    #login-panel h2 { font-size: 1.3rem; margin-bottom: 8px; }
+    #login-panel p { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px; line-height: 1.5; }
+
+    .form-group { margin-bottom: 14px; text-align: left; }
+    .form-group label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+    .form-group input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.93rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus { border-color: var(--accent); }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+      padding: 11px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: white; }
+
+    .login-error {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      color: #fca5a5;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-top: 14px;
+      display: none;
+    }
+
+    /* ---- Stats bar ---- */
+    .stats-bar {
+      display: none;
+      gap: 16px;
+      padding: 10px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+    .stats-bar.visible { display: flex; }
+    .stat { white-space: nowrap; }
+    .stat strong { color: var(--text); }
+
+    /* ---- Chat ---- */
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .message { display: flex; gap: 12px; max-width: 780px; width: 100%; }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.coach { align-self: flex-start; }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+      background: var(--border);
+    }
+    .message.user .avatar { background: var(--accent); }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 14px;
+      line-height: 1.6;
+      font-size: 0.93rem;
+      max-width: calc(100% - 50px);
+      white-space: pre-wrap;
+    }
+    .message.user .bubble { background: var(--user-bubble); border-bottom-right-radius: 4px; }
+    .message.coach .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+
+    .bubble strong { color: #93c5fd; }
+    .bubble em { color: #a5f3fc; font-style: normal; }
+
+    .typing-indicator { display: flex; gap: 4px; padding: 14px 16px; }
+    .typing-indicator span { width: 6px; height: 6px; background: var(--text-muted); border-radius: 50%; animation: bounce 1.2s infinite; }
+    .typing-indicator span:nth-child(2) { animation-delay: .2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
+
+    /* ---- Input area ---- */
+    .input-area {
+      padding: 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .input-row { display: flex; gap: 10px; max-width: 780px; margin: 0 auto; }
+
+    textarea {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.93rem;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      line-height: 1.5;
+      min-height: 48px;
+      max-height: 160px;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--text-muted); }
+
+    #send-btn {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      align-self: flex-end;
+    }
+    #send-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: white; }
+
+    .welcome { max-width: 600px; margin: 40px auto; text-align: center; }
+    .welcome h2 { font-size: 1.4rem; margin-bottom: 10px; font-weight: 700; }
+    .welcome p { color: var(--text-muted); line-height: 1.6; margin-bottom: 20px; }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .suggestion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 8px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+    }
+    .suggestion:hover { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span>🏃</span> Trainer</div>
+  <div class="status">
+    <div class="dot loading" id="status-dot"></div>
+    <span id="status-text">Connecting…</span>
+  </div>
+  <div class="header-actions">
+    <button onclick="refreshActivities()" id="refresh-btn" style="display:none">↻ Refresh</button>
+    <button onclick="clearChat()">Clear chat</button>
+  </div>
+</header>
+
+<div class="stats-bar" id="stats-bar"></div>
+
+<!-- Login panel (shown when not connected) -->
+<div id="login-panel" style="display:none">
+  <h2>Connect Garmin</h2>
+  <p>Sign in with your Garmin Connect account to load your training history.</p>
+
+  <div id="login-form">
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="g-email" placeholder="you@example.com" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="g-pass" placeholder="••••••••" />
+    </div>
+    <button class="btn-primary" onclick="doLogin()" id="login-btn">Connect</button>
+  </div>
+
+  <div id="mfa-form" style="display:none">
+    <div class="form-group">
+      <label>Two-factor authentication code</label>
+      <input type="text" id="mfa-code" placeholder="123456" maxlength="8" inputmode="numeric" />
+    </div>
+    <button class="btn-primary" onclick="doMfa()" id="mfa-btn">Verify</button>
+  </div>
+
+  <div class="login-error" id="login-error"></div>
+</div>
+
+<!-- Chat UI (shown when connected) -->
+<div class="chat-container" id="chat" style="display:none">
+  <div class="welcome" id="welcome">
+    <h2>Your AI Endurance Coach</h2>
+    <p>I've loaded your recent Garmin activities. Ask me anything about your training — pacing, recovery, race prep, or what to work on next.</p>
+    <div class="suggestions">
+      <button class="suggestion" onclick="sendSuggestion(this)">How has my training been lately?</button>
+      <button class="suggestion" onclick="sendSuggestion(this)">What should I focus on to run faster?</button>
+      <button class="suggestion" onclick="sendSuggestion(this)">Am I overtraining?</button>
+      <button class="suggestion" onclick="sendSuggestion(this)">Build me a weekly training plan</button>
+      <button class="suggestion" onclick="sendSuggestion(this)">Analyze my heart rate trends</button>
+      <button class="suggestion" onclick="sendSuggestion(this)">How's my cycling fitness?</button>
+    </div>
+  </div>
+</div>
+
+<div class="input-area" id="input-area" style="display:none">
+  <div class="input-row">
+    <textarea id="input" placeholder="Ask your coach anything…" rows="1"></textarea>
+    <button id="send-btn" onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+  const chatEl = document.getElementById('chat');
+  const inputEl = document.getElementById('input');
+  const sendBtn = document.getElementById('send-btn');
+  const loginPanel = document.getElementById('login-panel');
+  const inputArea = document.getElementById('input-area');
+  const statsBar = document.getElementById('stats-bar');
+  const statusDot = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+
+  let messages = [];
+  let isStreaming = false;
+
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 160) + 'px';
+  });
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  // ---- Status ----
+  function setStatus(state, text) {
+    statusDot.className = 'dot ' + (state || '');
+    statusText.textContent = text;
+  }
+
+  // ---- Init ----
+  async function init() {
+    setStatus('loading', 'Checking Garmin…');
+    try {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      if (data.garmin_connected) {
+        await showConnected();
+      } else {
+        showLoginPanel();
+      }
+    } catch {
+      showLoginPanel();
+    }
+  }
+
+  function showLoginPanel() {
+    setStatus('warning', 'Not connected');
+    loginPanel.style.display = 'block';
+    chatEl.style.display = 'none';
+    inputArea.style.display = 'none';
+    // Pre-fill if env has creds (convenience)
+    const email = document.getElementById('g-email');
+    if (!email.value) email.value = '';
+  }
+
+  async function showConnected() {
+    loginPanel.style.display = 'none';
+    chatEl.style.display = 'flex';
+    inputArea.style.display = 'block';
+    document.getElementById('refresh-btn').style.display = '';
+    await loadStats();
+    inputEl.focus();
+  }
+
+  // ---- Garmin Login ----
+  async function doLogin() {
+    const email = document.getElementById('g-email').value.trim();
+    const pass = document.getElementById('g-pass').value;
+    if (!email || !pass) return;
+
+    const btn = document.getElementById('login-btn');
+    btn.disabled = true;
+    btn.textContent = 'Connecting…';
+    clearLoginError();
+    setStatus('loading', 'Connecting to Garmin…');
+
+    const res = await fetch('/api/garmin/connect', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email, password: pass}),
+    });
+    const data = await res.json();
+
+    if (data.status === 'mfa_required') {
+      document.getElementById('login-form').style.display = 'none';
+      document.getElementById('mfa-form').style.display = 'block';
+      setStatus('loading', 'Waiting for 2FA code…');
+      document.getElementById('mfa-code').focus();
+    } else if (data.status === 'ok') {
+      await showConnected();
+      setStatus('', `${data.count} activities loaded`);
+    } else {
+      showLoginError(data.message || 'Login failed');
+      btn.disabled = false;
+      btn.textContent = 'Connect';
+      setStatus('error', 'Login failed');
+    }
+  }
+
+  async function doMfa() {
+    const code = document.getElementById('mfa-code').value.trim();
+    if (!code) return;
+
+    const btn = document.getElementById('mfa-btn');
+    btn.disabled = true;
+    btn.textContent = 'Verifying…';
+    clearLoginError();
+
+    const res = await fetch('/api/garmin/mfa', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code}),
+    });
+    const data = await res.json();
+
+    if (data.status === 'ok') {
+      await showConnected();
+      setStatus('', `${data.count} activities loaded`);
+    } else {
+      showLoginError(data.message || 'MFA failed');
+      btn.disabled = false;
+      btn.textContent = 'Verify';
+      setStatus('error', 'MFA failed');
+    }
+  }
+
+  function showLoginError(msg) {
+    const el = document.getElementById('login-error');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function clearLoginError() {
+    document.getElementById('login-error').style.display = 'none';
+  }
+
+  // ---- Stats ----
+  async function loadStats() {
+    const res = await fetch('/api/activities');
+    const data = await res.json();
+    const acts = data.activities || [];
+    if (!acts.length) return;
+
+    setStatus('', `${acts.length} activities loaded`);
+
+    const types = {};
+    let totalKm = 0;
+    acts.forEach(a => {
+      types[a.type] = (types[a.type] || 0) + 1;
+      if (a.distance_km) totalKm += a.distance_km;
+    });
+
+    const typeStr = Object.entries(types).map(([k,v]) => `<strong>${v}</strong> ${k}s`).join(' · ');
+    statsBar.innerHTML = `
+      <div class="stat">Last <strong>${acts.length}</strong> activities</div>
+      <div class="stat">·</div>
+      <div class="stat">${typeStr}</div>
+      <div class="stat">·</div>
+      <div class="stat">Total <strong>${totalKm.toFixed(1)} km</strong></div>
+    `;
+    statsBar.classList.add('visible');
+  }
+
+  async function refreshActivities() {
+    setStatus('loading', 'Refreshing…');
+    try {
+      const res = await fetch('/api/refresh', {method: 'POST'});
+      const data = await res.json();
+      await loadStats();
+      setStatus('', `${data.count} activities loaded`);
+    } catch {
+      setStatus('error', 'Refresh failed');
+    }
+  }
+
+  // ---- Chat ----
+  function clearChat() {
+    messages = [];
+    const welcome = document.getElementById('welcome');
+    chatEl.innerHTML = '';
+    if (welcome) chatEl.appendChild(welcome);
+  }
+
+  function sendSuggestion(btn) {
+    inputEl.value = btn.textContent;
+    sendMessage();
+  }
+
+  function appendMessage(role, content) {
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = role === 'user' ? '👤' : '🏅';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = formatMarkdown(content);
+
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return bubble;
+  }
+
+  function formatMarkdown(text) {
+    return text
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/^#{1,3} (.+)$/gm, '<strong>$1</strong>')
+      .replace(/^- (.+)$/gm, '• $1')
+      .replace(/\n/g, '<br>');
+  }
+
+  function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'message coach'; div.id = 'typing';
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar'; avatar.textContent = '🏅';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble typing-indicator';
+    bubble.innerHTML = '<span></span><span></span><span></span>';
+    div.appendChild(avatar); div.appendChild(bubble);
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  function removeTyping() {
+    const t = document.getElementById('typing');
+    if (t) t.remove();
+  }
+
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || isStreaming) return;
+
+    isStreaming = true;
+    sendBtn.disabled = true;
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+
+    messages.push({role: 'user', content: text});
+    appendMessage('user', text);
+    showTyping();
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({messages}),
+      });
+
+      removeTyping();
+      let fullText = '';
+      const bubble = appendMessage('coach', '');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, {stream: true});
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const payload = line.slice(6);
+          if (payload === '[DONE]') break;
+          try {
+            const {text} = JSON.parse(payload);
+            fullText += text;
+            bubble.innerHTML = formatMarkdown(fullText);
+            chatEl.scrollTop = chatEl.scrollHeight;
+          } catch {}
+        }
+      }
+      messages.push({role: 'assistant', content: fullText});
+    } catch {
+      removeTyping();
+      appendMessage('coach', 'Sorry, something went wrong. Please try again.');
+    }
+
+    isStreaming = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  // Enter on login inputs
+  document.getElementById('g-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  document.getElementById('mfa-code').addEventListener('keydown', e => { if(e.key==='Enter') doMfa(); });
+
+  init();
+</script>
+</body>
+</html>
